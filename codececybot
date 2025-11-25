@@ -1,0 +1,176 @@
+// ---------------- SENSORES ----------------
+
+const int Trigger1 = 2;
+const int Echo1 = 3;
+
+
+const int Trigger2 = 4;
+const int Echo2 = 5;
+
+const int Trigger3 = 6;
+const int Echo3 = 7;
+
+// ---------------- MOTORES ----------------
+
+const int ena = 10;  
+const int enb = 11;  
+
+
+const int in1 = 9;
+const int in2 = 8;
+const int in3 = 12;
+const int in4 = 13;
+
+// ---------------- BOTÓN ----------------
+const int boton = A0;  
+bool iniciado = false;  
+bool ultimoEstadoBoton = HIGH;
+
+// ---------------- FUNCIONES DE MOTORES ----------------
+void avanzar(int velDel, int velTra) {
+  digitalWrite(in1, HIGH);
+  digitalWrite(in2, LOW);
+  analogWrite(ena, velDel);
+
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+  analogWrite(enb, velTra);
+}
+
+void retroceder(int velDel, int velTra) {
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, HIGH);
+  analogWrite(ena, velDel);
+
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, HIGH);
+  analogWrite(enb, velTra);
+}
+
+void girarIzquierda(int vel) {
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, HIGH);
+  analogWrite(ena, vel);
+
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+  analogWrite(enb, vel);
+}
+
+void girarDerecha(int vel) {
+  digitalWrite(in1, HIGH);
+  digitalWrite(in2, LOW);
+  analogWrite(ena, vel);
+
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, HIGH);
+  analogWrite(enb, vel);
+}
+
+void detener() {
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, LOW);
+  analogWrite(ena, 0);
+  analogWrite(enb, 0);
+}
+
+// ---------------- FUNCIONES DE SENSORES ----------------
+long medirDistancia(int trigPin, int echoPin) {
+  long suma = 0;
+  int lecturas = 3;
+  for (int i = 0; i < lecturas; i++) {
+    digitalWrite(trigPin, LOW);
+    delayMicroseconds(2);
+    digitalWrite(trigPin, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(trigPin, LOW);
+
+    long tiempo = pulseIn(echoPin, HIGH, 20000);
+    long distancia = tiempo * 0.0343 / 2;
+    suma += distancia;
+    delay(10);
+  }
+  return suma / lecturas;
+}
+
+// ---------------- SETUP ----------------
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(Trigger1, OUTPUT);
+  pinMode(Echo1, INPUT);
+  pinMode(Trigger2, OUTPUT);
+  pinMode(Echo2, INPUT);
+  pinMode(Trigger3, OUTPUT);
+  pinMode(Echo3, INPUT);
+
+  pinMode(ena, OUTPUT);
+  pinMode(enb, OUTPUT);
+  pinMode(in1, OUTPUT);
+  pinMode(in2, OUTPUT);
+  pinMode(in3, OUTPUT);
+  pinMode(in4, OUTPUT);
+
+  pinMode(boton, INPUT_PULLUP); 
+  detener();
+  Serial.println("Robot listo. Presiona el botón para iniciar/detener.");
+}
+
+// ---------------- LOOP ----------------
+void loop() {
+  
+  int estadoBoton = digitalRead(boton);
+  if (estadoBoton == LOW && ultimoEstadoBoton == HIGH) {
+    iniciado = !iniciado; // alterna ON/OFF
+    if (iniciado) {
+      Serial.println("Programa iniciado!");
+    } else {
+      Serial.println("Programa detenido!");
+      detener();
+    } 
+    delay(300); 
+  }
+  ultimoEstadoBoton = estadoBoton;
+
+  
+  if (!iniciado) {
+    detener();
+    return;
+  }
+
+  // --- Lógica normal del robot ---
+  long d1 = medirDistancia(Trigger1, Echo1); 
+  long d2 = medirDistancia(Trigger2, Echo2); 
+  long d3 = medirDistancia(Trigger3, Echo3);
+
+  Serial.print("Frontal C: "); Serial.print(d1); Serial.print(" cm | ");
+  Serial.print("Izq: "); Serial.print(d2); Serial.print(" cm | ");
+  Serial.print("Der: "); Serial.print(d3); Serial.println(" cm");
+
+  if (d1 > 2 && d1 < 30) {
+    detener();
+    Serial.println("Obstáculo detectado al frente. Decidiendo giro...");
+
+    if (d2 > 20 || d3 > 20) {
+      if (d2 > d3) {
+        Serial.println("Más espacio a la izquierda. Girando...");
+        girarIzquierda(200);
+        delay(800);
+      } else {
+        Serial.println("Más espacio a la derecha. Girando...");
+        girarDerecha(200);
+        delay(800);
+      }
+    } else {
+      Serial.println("Todo bloqueado. Retrocediendo...");
+      retroceder(200, 200);
+      delay(600);
+    }
+  } else {
+    avanzar(200, 200);
+  }
+
+  delay(100);
+}
